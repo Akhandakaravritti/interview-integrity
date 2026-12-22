@@ -1,0 +1,17 @@
+# Cloned target repositories and downloaded release binaries/artifacts
+targets/
+
+# Local REA evidence bundles and scratch outputs (export summaries to docs/ instead)
+evidence/*.json
+evidence/*.tar.gz
+*.asar
+*.dmg
+*.exe
+*.AppImage
+*.zip
+
+# Local environment & OS files
+.env
+.env.*
+.DS_Store
+Thumbs.db
