@@ -13,6 +13,7 @@
   - `PROMPT.md` — Ready-to-use continuation prompt for Antigravity on another machine
   - `docs/natively-investigation.md` — Detailed source-level technical analysis of `natively-cluely-ai-assistant` (`v3.3.2`)
   - `docs/parakeet-investigation.md` — Detailed REA technical analysis of `parakeetai-desktop` (`v3.10.124`)
+  - `docs/parakeet-vs-natively-comparison.md` — Side-by-side technical & stealth comparison of ParakeetAI (`v3.10.124`) vs. Natively (`v3.3.2`)
   - `docs/browser-detection-signals.md` — Stealth/OS breakdown and browser-only detection signals for ParakeetAI & Natively
   - `.gitignore` — Excludes `targets/`, raw binaries (`*.asar`, `*.dmg`, `*.exe`, `*.zip`), and large raw `evidence/*.json` bundles
 - **Local gitignored workspace (`targets/`):**
@@ -90,6 +91,8 @@
 | `SRC-005` | Natively `v3.3.2` | Source inspection | `display_mirror.rs` detects display mirroring (`CGDisplayIsInMirrorSet` / `QueryDisplayConfig`) so `presentationMirrorGuard.ts` hides windows when mirroring bypasses capture exclusion. | Observed |
 | `SRC-006` | Natively `v3.3.2` | Source inspection | `meeting_signals.rs` detects active meetings via CoreAudio process input objects (macOS 14+) / HKCU Capability Access Manager (Windows) and visible window enumeration. | Observed |
 | `SRC-007` | Natively `v3.3.2` | Source inspection | `natively-browser/` MV3 extension communicates over loopback `ws://127.0.0.1:<port>/ws` & `/dom` to extract coding-problem DOM via Mozilla Readability. | Observed |
+| `SRC-008` | Natively `v3.3.2` | Source inspection | `scripts/electron-fuses.cjs` & `scripts/after-pack.cjs` flip Electron hardening fuses (`runAsNode=false`, `enableNodeOptionsEnvironmentVariable=false`, `enableNodeCliInspectArguments=false`, `enableEmbeddedAsarIntegrityValidation=true`, `onlyLoadAppFromAsar=true`) on packaged builds. | Observed |
+| `SRC-009` | Natively `v3.3.2` | Source inspection | `natively-browser/CONTRACT.md` & `PhoneMirrorService.ts` bind loopback `127.0.0.1:4123..4134` (`/healthz`, `/dom`, `/ws`, `/pair`) with `Access-Control-Allow-Origin` restricted to `^chrome-extension://[a-p]{32}$` on `/dom`. | Observed |
 | `REA-001` | ParakeetAI `v3.10.124` | `ev_f9ca3353...`, `ev_9bed9625...`, `ev_654e39d6...` | Main binary `⠀.exe` uses Unicode Braille Pattern Blank (`U+2800`), is Authenticode-signed by `PARAKEETAI d.o.o.`, and ships with all Electron fuses unhardened (`RunAsNode`, `EnableNodeCliInspectArguments` enabled; ASAR integrity disabled). | Observed |
 | `REA-002` | ParakeetAI `v3.10.124` | `ev_5ad5d53b...`, `ev_2900420f...` | `app.asar` (`v3.10.124`) unpacks `parakeetai-native.*.node` (4 platforms); `win32-x64-msvc.node` was Authenticode-signed after ASAR packing. | Observed |
 | `REA-003` | ParakeetAI `v3.10.124` | `ev_8eb02557...` + extracted `dist/main/main.js` | Stealth overlay uses `setContentProtection(true)`, 1000ms `setAlwaysOnTop("screen-saver", 1)` loop, `skipTaskbar: true`, `setIgnoreMouseEvents(true, {forward: true})`, `setFocusable(t)`, macOS 2000ms `dock.hide()` poll, and `globalShortcut.register`. | Observed |
