@@ -16,6 +16,7 @@
   - `docs/parakeet-vs-natively-comparison.md` — Side-by-side technical & stealth comparison of ParakeetAI (`v3.10.124`), Natively (`v3.3.2`), and Final Round AI (`v3.0.16`)
   - `docs/browser-detection-signals.md` — Stealth/OS breakdown and browser-only detection signals for ParakeetAI, Natively, and Final Round AI
   - `docs/final-round-investigation.md` — Detailed REA technical analysis of `final-round-desktop` (`v3.0.16`)
+  - `docs/lockedin-investigation.md` — Detailed REA technical analysis of `lockedin_desktop_app` (`v2.2.0`)
   - `.gitignore` — Excludes `targets/`, raw binaries (`*.asar`, `*.dmg`, `*.exe`, `*.zip`), and large raw `evidence/*.json` bundles
 - **Local gitignored workspace (`targets/`):**
   - `targets/natively-cluely-ai-assistant` — Cloned from `https://github.com/Natively-AI-assistant/natively-cluely-ai-assistant` (`--depth 1`, version `3.3.2` observed in `package.json`).
@@ -30,7 +31,7 @@
 | **Cluely** | Desktop AI overlay (Electron / native wrapper) | Pending acquisition (download release/installer into `targets/cluely/`) | `open_binary` / `analyze_javascript_application` (if ASAR) / `inspect_pe_imports` or `inspect_macho` |
 | **Interview Coder** | Desktop coding interview assistant (Electron / native) | Pending acquisition (download release/installer into `targets/interview-coder/`) | `open_binary` / `inspect_electron_fuses` / `analyze_javascript_application` |
 | **ParakeetAI** | Electron + Webpack + Rust N-API (`parakeetai-native.*.node`) | Installed locally (`C:\Users\rsona\AppData\Local\Programs\parakeetai-desktop`, `v3.10.124`); extracted & analyzed via REA (`docs/parakeet-investigation.md`) | `inspect_electron_fuses`, `inspect_pe_certificates`, `inspect_artifact`, `extract_artifact`, `analyze_javascript_application`, `inspect_pe_imports`, `inspect_native_exports`, `inspect_rust_binary` |
-| **Other related tools** (FinalRoundAI desktop `v3.0.16`) | Electron + React/Vite + Native C++ `.node` addons (`keyboard_monitor.node`, `audio_detect.node`, `audio_capture.node`) | Installed locally (`C:\Users\rsona\AppData\Local\Programs\final-round-desktop`, `v3.0.16`); analyzed via REA (`docs/final-round-investigation.md`) | `inspect_electron_fuses`, `inspect_pe_certificates`, `inspect_artifact`, `extract_artifact`, `analyze_javascript_application`, `inspect_pe_imports`, `inspect_native_exports` |
+| **Other related tools** (FinalRoundAI `v3.0.16`, LockedIn `v2.2.0`) | Electron + React + Native `.node` / `.exe` helpers | Installed locally & analyzed via REA (`docs/final-round-investigation.md`, `docs/lockedin-investigation.md`) | `inspect_electron_fuses`, `inspect_pe_certificates`, `inspect_artifact`, `extract_artifact`, `inspect_pe_imports` |
 
 ---
 
@@ -74,6 +75,7 @@
 - [x] Clone `Natively-AI-assistant/natively-cluely-ai-assistant` source and map stealth/native modules.
 - [x] Analyze shipped ParakeetAI Desktop (`v3.10.124`) via REA (`⠀.exe`, `app.asar`, `parakeetai-native.win32-x64-msvc.node`) and document in `docs/parakeet-investigation.md`.
 - [x] Analyze shipped Final Round AI Desktop (`v3.0.16`) via REA (`finalround.exe`, `app.asar`, `keyboard_monitor.node`, `audio_detect.node`, `audio_capture.node`) and document in `docs/final-round-investigation.md`.
+- [x] Analyze shipped LockedIn Desktop (`v2.2.0`) via REA (`LockedIn.exe`, `app.asar`, `WinKeyServer.exe`, `robotjs.node`, `hudActivation.js`) and document in `docs/lockedin-investigation.md`.
 - [ ] Download shipped release artifacts for Natively (macOS `.dmg`/`.zip`, Windows `.exe`/NSIS) into `targets/releases/natively/` and run REA binary/ASAR/fuses/import verification.
 - [ ] Acquire shipped artifacts for Cluely, Interview Coder, and related tools into `targets/releases/<tool>/`.
 - [ ] Use REA to compare shipped binaries vs source (Natively) and reverse engineer closed/packaged tools (Cluely, Interview Coder):
@@ -104,6 +106,9 @@
 | `REA-007` | Final Round AI `v3.0.16` | `ev_b09e653a...`, `ev_0d1f8c81...` + `out/main/index.mjs` | `StealthService` applies `setContentProtection(true)` on `browser-window-created`, `show`/`restore` transitions, and a **500ms loop**, plus `setAlwaysOnTop(true, "screen-saver")`, `setVisibleOnAllWorkspaces(true, {visibleOnFullScreen: true})`, `skipTaskbar: true`, `hiddenInMissionControl: true`, `showInactive()`, and macOS `app.dock.hide()`. | Observed |
 | `REA-008` | Final Round AI `v3.0.16` | `out/main/index.mjs` (`CaptureFullscreenUseCase`) | Forces `setContentProtection(true)` on all windows and waits `150ms` (`CONTENT_PROTECTION_SETTLE_MS`) before `desktopCapturer.getSources({types: ["screen"]})` so its own overlay is excluded from AI screenshots. | Observed |
 | `REA-009` | Final Round AI `v3.0.16` | `inspect_pe_imports` (`keyboard_monitor.node`, `audio_capture.node`, `audio_detect.node`) | `keyboard_monitor.node` imports `SetWindowsHookExW`, `CallNextHookEx`, `GetAsyncKeyState`, and `SendInput`; `audio_capture.node` / `audio_detect.node` use `ole32.dll` COM/WASAPI + `AVRT.dll`. | Observed |
+| `REA-010` | LockedIn `v2.2.0` | `ev_a4bc5581...`, `ev_1b4f3565...`, `ev_80671352...` | `LockedIn.exe` is signed by `Cyber Gravity LLC` with all Electron fuses unhardened; `package.json` uses `⠀` (`U+2800`) description. | Observed |
+| `REA-011` | LockedIn `v2.2.0` | `ev_4e2fc17f...` + `build/electron.js`, `hudActivation.js`, `hud-window.js` | Stealth uses `setContentProtection` (Win10 `>= 19041` `WDA_EXCLUDEFROMCAPTURE`), `screen-saver` Z-order, `skipTaskbar`, `hiddenInMissionControl`, `app.dock.hide()`, per-pixel cursor passthrough + Ghost Mode (`F8`), `focusable: false` on Windows (stepping off `alwaysOnTop` before `setFocusable(false)` to avoid `Shell_TrayWnd` focus leak), and macOS `_setPreventsActivation:YES` (`window_activation.node`). | Observed |
+| `REA-012` | LockedIn `v2.2.0` | `inspect_pe_imports` (`WinKeyServer.exe`, `robotjs.node`) | `WinKeyServer.exe` uses `SetWindowsHookExA` (+ `VK_HELP` injection) to swallow global shortcuts; `@jitsi/robotjs` (`SendInput`, `BitBlt`) powers `execute-remote-input` for remote mouse/keyboard control. | Observed |
 
 ---
 
