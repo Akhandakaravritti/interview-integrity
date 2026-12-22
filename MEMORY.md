@@ -15,6 +15,7 @@
   - `docs/parakeet-investigation.md` — Detailed REA technical analysis of `parakeetai-desktop` (`v3.10.124`)
   - `docs/parakeet-vs-natively-comparison.md` — Side-by-side technical & stealth comparison of ParakeetAI (`v3.10.124`) vs. Natively (`v3.3.2`)
   - `docs/browser-detection-signals.md` — Stealth/OS breakdown and browser-only detection signals for ParakeetAI & Natively
+  - `docs/final-round-investigation.md` — Detailed REA technical analysis of `final-round-desktop` (`v3.0.16`)
   - `.gitignore` — Excludes `targets/`, raw binaries (`*.asar`, `*.dmg`, `*.exe`, `*.zip`), and large raw `evidence/*.json` bundles
 - **Local gitignored workspace (`targets/`):**
   - `targets/natively-cluely-ai-assistant` — Cloned from `https://github.com/Natively-AI-assistant/natively-cluely-ai-assistant` (`--depth 1`, version `3.3.2` observed in `package.json`).
@@ -29,7 +30,7 @@
 | **Cluely** | Desktop AI overlay (Electron / native wrapper) | Pending acquisition (download release/installer into `targets/cluely/`) | `open_binary` / `analyze_javascript_application` (if ASAR) / `inspect_pe_imports` or `inspect_macho` |
 | **Interview Coder** | Desktop coding interview assistant (Electron / native) | Pending acquisition (download release/installer into `targets/interview-coder/`) | `open_binary` / `inspect_electron_fuses` / `analyze_javascript_application` |
 | **ParakeetAI** | Electron + Webpack + Rust N-API (`parakeetai-native.*.node`) | Installed locally (`C:\Users\rsona\AppData\Local\Programs\parakeetai-desktop`, `v3.10.124`); extracted & analyzed via REA (`docs/parakeet-investigation.md`) | `inspect_electron_fuses`, `inspect_pe_certificates`, `inspect_artifact`, `extract_artifact`, `analyze_javascript_application`, `inspect_pe_imports`, `inspect_native_exports`, `inspect_rust_binary` |
-| **Other related tools** (e.g., FinalRoundAI desktop, etc.) | TBD per target | Pending | Route by artifact type per REA `SKILL.md` |
+| **Other related tools** (FinalRoundAI desktop `v3.0.16`) | Electron + React/Vite + Native C++ `.node` addons (`keyboard_monitor.node`, `audio_detect.node`, `audio_capture.node`) | Installed locally (`C:\Users\rsona\AppData\Local\Programs\final-round-desktop`, `v3.0.16`); analyzed via REA (`docs/final-round-investigation.md`) | `inspect_electron_fuses`, `inspect_pe_certificates`, `inspect_artifact`, `extract_artifact`, `analyze_javascript_application`, `inspect_pe_imports`, `inspect_native_exports` |
 
 ---
 
@@ -72,6 +73,7 @@
 ### Checklist
 - [x] Clone `Natively-AI-assistant/natively-cluely-ai-assistant` source and map stealth/native modules.
 - [x] Analyze shipped ParakeetAI Desktop (`v3.10.124`) via REA (`⠀.exe`, `app.asar`, `parakeetai-native.win32-x64-msvc.node`) and document in `docs/parakeet-investigation.md`.
+- [x] Analyze shipped Final Round AI Desktop (`v3.0.16`) via REA (`finalround.exe`, `app.asar`, `keyboard_monitor.node`, `audio_detect.node`, `audio_capture.node`) and document in `docs/final-round-investigation.md`.
 - [ ] Download shipped release artifacts for Natively (macOS `.dmg`/`.zip`, Windows `.exe`/NSIS) into `targets/releases/natively/` and run REA binary/ASAR/fuses/import verification.
 - [ ] Acquire shipped artifacts for Cluely, Interview Coder, and related tools into `targets/releases/<tool>/`.
 - [ ] Use REA to compare shipped binaries vs source (Natively) and reverse engineer closed/packaged tools (Cluely, Interview Coder):
@@ -98,6 +100,10 @@
 | `REA-003` | ParakeetAI `v3.10.124` | `ev_8eb02557...` + extracted `dist/main/main.js` | Stealth overlay uses `setContentProtection(true)`, 1000ms `setAlwaysOnTop("screen-saver", 1)` loop, `skipTaskbar: true`, `setIgnoreMouseEvents(true, {forward: true})`, `setFocusable(t)`, macOS 2000ms `dock.hide()` poll, and `globalShortcut.register`. | Observed |
 | `REA-004` | ParakeetAI `v3.10.124` | `ev_6a93342a...`, `ev_f9eaf847...`, `ev_95c4a3db...` | Rust `napi 3.10.5` addon exports `AudioProcessor`, `OutputLoopbackCapture`, `listOutputDevices`, `getActiveAudioInputProcesses`, `readWindowDisplayAffinity` (`user32!GetWindowDisplayAffinity`), `readPrivacyAccess`, `requestSystemAudioAccess`. | Observed |
 | `REA-005` | ParakeetAI `v3.10.124` | Extracted `mic-monitor-worker.js` & `dist/renderer/renderer.js` | 1000ms `utilityProcess` polls `getActiveAudioInputProcesses` + `desktopCapturer` window titles for 18 meeting apps/web services; streams 16 kHz audio to Speechmatics WS / OpenAI Realtime and queries `/api/chat/withTranscript` via `answer-hedge` partition. | Observed |
+| `REA-006` | Final Round AI `v3.0.16` | `ev_bf35527b...`, `ev_05f35597...`, `ev_5ce15119...` | `finalround.exe` is signed by `Final Round AI, Inc` with all Electron fuses unhardened (`RunAsNode`, `EnableNodeCliInspectArguments` enabled; ASAR integrity disabled). | Observed |
+| `REA-007` | Final Round AI `v3.0.16` | `ev_b09e653a...`, `ev_0d1f8c81...` + `out/main/index.mjs` | `StealthService` applies `setContentProtection(true)` on `browser-window-created`, `show`/`restore` transitions, and a **500ms loop**, plus `setAlwaysOnTop(true, "screen-saver")`, `setVisibleOnAllWorkspaces(true, {visibleOnFullScreen: true})`, `skipTaskbar: true`, `hiddenInMissionControl: true`, `showInactive()`, and macOS `app.dock.hide()`. | Observed |
+| `REA-008` | Final Round AI `v3.0.16` | `out/main/index.mjs` (`CaptureFullscreenUseCase`) | Forces `setContentProtection(true)` on all windows and waits `150ms` (`CONTENT_PROTECTION_SETTLE_MS`) before `desktopCapturer.getSources({types: ["screen"]})` so its own overlay is excluded from AI screenshots. | Observed |
+| `REA-009` | Final Round AI `v3.0.16` | `inspect_pe_imports` (`keyboard_monitor.node`, `audio_capture.node`, `audio_detect.node`) | `keyboard_monitor.node` imports `SetWindowsHookExW`, `CallNextHookEx`, `GetAsyncKeyState`, and `SendInput`; `audio_capture.node` / `audio_detect.node` use `ole32.dll` COM/WASAPI + `AVRT.dll`. | Observed |
 
 ---
 
