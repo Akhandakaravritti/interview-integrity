@@ -13,6 +13,7 @@
   - `PROMPT.md` — Ready-to-use continuation prompt for Antigravity on another machine
   - `docs/natively-investigation.md` — Detailed source-level technical analysis of `natively-cluely-ai-assistant` (`v3.3.2`)
   - `docs/parakeet-investigation.md` — Detailed REA technical analysis of `parakeetai-desktop` (`v3.10.124`)
+  - `docs/browser-detection-signals.md` — Stealth/OS breakdown and browser-only detection signals for ParakeetAI & Natively
   - `.gitignore` — Excludes `targets/`, raw binaries (`*.asar`, `*.dmg`, `*.exe`, `*.zip`), and large raw `evidence/*.json` bundles
 - **Local gitignored workspace (`targets/`):**
   - `targets/natively-cluely-ai-assistant` — Cloned from `https://github.com/Natively-AI-assistant/natively-cluely-ai-assistant` (`--depth 1`, version `3.3.2` observed in `package.json`).
