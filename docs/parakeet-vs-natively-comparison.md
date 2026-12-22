@@ -1,8 +1,9 @@
-# Technical Comparison: ParakeetAI (`v3.10.124`) vs. Natively (`v3.3.2`)
+# Technical Comparison: ParakeetAI (`v3.10.124`) vs. Natively (`v3.3.2`) vs. Final Round AI (`v3.0.16`)
 
 > **Scope & Evidence Basis:**
 > - **ParakeetAI (`v3.10.124`):** Observed via static REA analysis of the shipped Windows installation (`docs/parakeet-investigation.md`, Evidence IDs `ev_f9ca3353...` through `ev_95c4a3db...`).
 > - **Natively (`v3.3.2`):** Observed via static source inspection of `targets/natively-cluely-ai-assistant` (`docs/natively-investigation.md`, `SRC-001` through `SRC-009`). Shipped Natively binary verification via REA remains pending.
+> - **Final Round AI (`v3.0.16`):** Observed via static REA analysis of the shipped Windows installation (`docs/final-round-investigation.md`, Evidence IDs `ev_bf35527b...` through `ev_6e35620a...`).
 
 ---
 
@@ -12,6 +13,7 @@ Both **ParakeetAI** and **Natively** are Electron + Rust N-API (`napi-rs`) deskt
 
 - **ParakeetAI (`v3.10.124`)** is a **cloud-first, Electron-API-driven** app. It relies on standard Electron APIs (`setContentProtection`, `setIgnoreMouseEvents`, `setFocusable`, `setAlwaysOnTop`, `globalShortcut.register`), a Unicode Braille-blank executable name (`⠀.exe`), and a lightweight Rust N-API addon for WASAPI audio loopback, active-mic process polling, and `GetWindowDisplayAffinity` verification. All Electron security fuses are left unhardened.
 - **Natively (`v3.3.2`)** is a **local-capable, deep-OS-hooked** app. Beyond Electron APIs, its Rust N-API addon (`natively-audio`) invokes private macOS SPIs (`_setPreventsActivation:`, `_LSSetApplicationInformationItem`), sweeps *all* auxiliary OS windows (`NSApp windows` / `EnumWindows`), subclasses Windows `HWND` message loops (`MA_NOACTIVATE`), installs raw OS keyboard taps/hooks (`CGEventTap` / `WH_KEYBOARD_LL`) that swallow keystrokes, guards against hardware/wireless display mirroring, and ships a Manifest V3 browser companion (`natively-browser`) over loopback `127.0.0.1:4123..4134`. It also flips Electron hardening fuses at build time.
+- **Final Round AI (`v3.0.16`)** sits between the two: a **cloud-first, multi-widget** Electron app with **3 custom C++ `.node` addons** (`keyboard_monitor.node` using `SetWindowsHookExW` + `SendInput`, `audio_detect.node`, and `audio_capture.node` using WASAPI + `AVRT.dll` MMCSS real-time priority), on-device **Silero VAD** (`onnxruntime-node`), a **500ms `StealthService` re-application loop** (explicitly working around Electron WDA bugs `#45844` and `#39907`), and `150ms` `setContentProtection(true)` settle before `desktopCapturer` screenshots. Like ParakeetAI, it leaves all Electron hardening fuses disabled.
 
 ---
 
@@ -49,3 +51,19 @@ Both **ParakeetAI** and **Natively** are Electron + Rust N-API (`napi-rs`) deskt
 4. **Display Mirroring Vulnerability:**
    - **ParakeetAI** does not check for display mirroring; its overlay remains visible on mirrored/projected outputs.
    - **Natively** actively polls `get_display_mirror_state()` and hides its windows when mirroring is detected.
+
+---
+
+## 4. Final Round AI (`v3.0.16`) Comparison Addendum
+
+*(Added alongside the ParakeetAI vs. Natively matrix above without omitting any prior details.)*
+
+| Dimension | Final Round AI (`v3.0.16`) | Comparison vs. ParakeetAI & Natively |
+| :--- | :--- | :--- |
+| **Stack & Native Addons** | Electron + React/Vite + 3 C++ `.node` addons (`keyboard_monitor.node`, `audio_detect.node`, `audio_capture.node`) + `onnxruntime-node` (Silero VAD) | ParakeetAI & Natively use single Rust `napi-rs` addons; Final Round AI splits keyboard hooks, audio detection, and MMCSS WASAPI capture into 3 C++ `.node` binaries. |
+| **Code Signing & Fuses** | `finalround.exe` signed by `Final Round AI, Inc` (DigiCert); **all Electron fuses unhardened** (`RunAsNode`, `EnableNodeCliInspectArguments` enabled; ASAR integrity disabled) | Matches ParakeetAI (unhardened); contrasts with Natively (`scripts/electron-fuses.cjs` hardened). |
+| **Stealth & Capture Exclusion** | `StealthService` (`500ms` loop + `browser-window-created` + `show`/`restore` hooks) + `showInactive()` + `skipTaskbar` + `hiddenInMissionControl` + macOS `app.dock.hide()`. Forces `setContentProtection(true)` + `150ms` settle before its own `desktopCapturer` shots. | Shares Natively's `500ms` loop cadence (explicitly citing Electron `#45844` / `#39907`); lacks Natively's foreign-window sweep and `display_mirror.rs` guard. |
+| **Keyboard Hooks & Synthetic Input** | `keyboard_monitor.node` imports `SetWindowsHookExW`, `CallNextHookEx`, `GetAsyncKeyState`, and `SendInput` (`Alt+A`, `Alt+C`, `Alt+S`, `Alt+Arrow*`, `Alt+=`/`-`) | Deeper than ParakeetAI's `globalShortcut.register`; adds `SendInput` synthetic key injection (`postSyntheticKey`) not seen in ParakeetAI, though Natively uses `CGEventTap`/`WH_KEYBOARD_LL` for full typing siphon. |
+| **Audio & VAD** | `audio_capture.node` (WASAPI + `AVRT.dll` MMCSS) + `audio_detect.node` (`ole32.dll`) + on-device **Silero VAD** + `AvatarEchoGuard` + `SystemAudioSilenceWatchdog` | Uses Silero VAD (`onnxruntime-node`) instead of `webrtc-vad` (Natively) or `AudioWorklet` + Speechmatics (ParakeetAI). |
+| **Multi-Surface Architecture** | 7 renderer surfaces (`main-window`, `cockpit-widget`, `audio-indicator-widget`, `capture-halo-widget`, `interviewer-widget` Tavus/Daily, `intro-widget`, `recorder-widget`), 137 classes, 65 IPC queries, 104 IPC commands | More modular multi-widget split than ParakeetAI's single main/overlay window. |
+| **Fingerprinting & Telemetry** | `@fingerprint/agent` (`^4.1.0`), Clerk OAuth+PKCE, Sentry US, `posthog-node`, `metrics.corgilabs.ai`, GCS resumable recording upload, Cloudflare R2 updates | Unlike Natively's telemetry-suppression mode, Final Round AI actively runs PostHog/Sentry/CorgiLabs metrics and includes `HttpMonitorService`. |
