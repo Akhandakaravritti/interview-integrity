@@ -1,6 +1,6 @@
 # Project Memory — `interview-integrity`
 
-> **Purpose:** Permanent cross-machine investigation memory for reverse engineering desktop AI interview assistants (`natively-cluely-ai-assistant` and related tools) using **REA** (`https://github.com/morluto/rea`) and source/binary analysis, to document stealth, capture-exclusion, audio, input-hook, and detection surfaces.
+> **Purpose:** Permanent cross-machine investigation memory for reverse engineering desktop AI interview/cheating assistants (**ParakeetAI**, **Natively**, **Cluely**, **Interview Coder**, and related tools) using **REA** (`https://github.com/morluto/rea`), with the end goal of building **browser-based detection** mechanisms against these tools.
 
 ---
 
@@ -25,7 +25,8 @@
 | **Natively** (`Natively-AI-assistant/natively-cluely-ai-assistant`) | Electron + Vite + TypeScript + Rust N-API (`native-module/`, `natively-audio`) + native Swift/macOS helpers (`native/apple-speech`, `native/parakeet-ane`) | Source cloned in `targets/natively-cluely-ai-assistant`; release binaries not yet downloaded | Source: normal repo tools. Shipped `.dmg`/`.exe`/`app.asar` & `.node` binaries: `open_binary`, `inspect_electron_fuses`, `analyze_javascript_application`, `inspect_rust_binary`, `inspect_pe_imports`, `inspect_macho` |
 | **Cluely** | Desktop AI overlay (Electron / native wrapper) | Pending acquisition (download release/installer into `targets/cluely/`) | `open_binary` / `analyze_javascript_application` (if ASAR) / `inspect_pe_imports` or `inspect_macho` |
 | **Interview Coder** | Desktop coding interview assistant (Electron / native) | Pending acquisition (download release/installer into `targets/interview-coder/`) | `open_binary` / `inspect_electron_fuses` / `analyze_javascript_application` |
-| **Other related tools** (e.g., ParakeetAI, FinalRoundAI desktop, etc.) | TBD per target | Pending | Route by artifact type per REA `SKILL.md` |
+| **ParakeetAI** | Desktop AI interview assistant (Electron / native) | Pending acquisition (download release/installer into `targets/releases/parakeet/`) | `open_binary` / `inspect_electron_fuses` / `analyze_javascript_application` / `inspect_pe_imports` or `inspect_macho` |
+| **Other related tools** (e.g., FinalRoundAI desktop, etc.) | TBD per target | Pending | Route by artifact type per REA `SKILL.md` |
 
 ---
 
