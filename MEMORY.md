@@ -13,8 +13,8 @@
   - `PROMPT.md` — Ready-to-use continuation prompt for Antigravity on another machine
   - `docs/natively-investigation.md` — Detailed source-level technical analysis of `natively-cluely-ai-assistant` (`v3.3.2`)
   - `docs/parakeet-investigation.md` — Detailed REA technical analysis of `parakeetai-desktop` (`v3.10.124`)
-  - `docs/parakeet-vs-natively-comparison.md` — Side-by-side technical & stealth comparison of ParakeetAI (`v3.10.124`) vs. Natively (`v3.3.2`)
-  - `docs/browser-detection-signals.md` — Stealth/OS breakdown and browser-only detection signals for ParakeetAI & Natively
+  - `docs/parakeet-vs-natively-comparison.md` — Side-by-side technical & stealth comparison of ParakeetAI (`v3.10.124`), Natively (`v3.3.2`), and Final Round AI (`v3.0.16`)
+  - `docs/browser-detection-signals.md` — Stealth/OS breakdown and browser-only detection signals for ParakeetAI, Natively, and Final Round AI
   - `docs/final-round-investigation.md` — Detailed REA technical analysis of `final-round-desktop` (`v3.0.16`)
   - `docs/lockedin-investigation.md` — Detailed REA technical analysis of `lockedin_desktop_app` (`v2.2.0`)
   - `.gitignore` — Excludes `targets/`, raw binaries (`*.asar`, `*.dmg`, `*.exe`, `*.zip`), and large raw `evidence/*.json` bundles

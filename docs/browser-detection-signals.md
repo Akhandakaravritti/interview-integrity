@@ -135,6 +135,11 @@
 - Natively's `PhoneMirrorService.ts` exposes `GET http://127.0.0.1:4123..4134/healthz` and `POST /dom` (`natively-browser/CONTRACT.md`).
 - **Browser constraint:** Modern Chromium enforces **Private Network Access (PNA)** and **CORS** from HTTPS origins to `127.0.0.1`, blocking cross-origin `fetch()` reads unless the local server explicitly returns `Access-Control-Allow-Origin` and `Access-Control-Allow-Private-Network: true` (Natively's `/dom` only echoes `Access-Control-Allow-Origin` for `^chrome-extension://[a-p]{32}$`). Therefore, a standard web page should **not** rely on direct `fetch("http://127.0.0.1:4123/healthz")` as a reliable detector; focus instead on pointer dead-zones, focus/hotkey anomalies, paste/cadence heuristics, and DOM-access honeypots if applicable.
 
+### 5.6 Final Round AI (`v3.0.16`) Specific Browser Notes
+- **Swallowed `Alt+` Shortcuts:** `keyboard_monitor.node` (`SetWindowsHookExW`) intercepts `Alt+A` (toggle copilot), `Alt+C` (code panel), `Alt+S` (solve screen), `Alt+Arrow*` (8px/frame `IaMover`), and `Alt+=`/`-` (resize). In the browser, these appear as `Alt` modifier-only `keydown`/`keyup` pairs with no target key, often followed by a ~150ms+ pause + WebSocket upload/response when `Alt+S` runs `CaptureFullscreenUseCase`.
+- **Interactive `cockpit-widget` vs. Click-Through `capture-halo-widget`:** `capture-halo-widget` is click-through, but `cockpit-widget` sits `alwaysOnTop("screen-saver")` and is interactive—hovering over `cockpit-widget` drops browser `mousemove` events (pointer dead-zone / interior `mouseleave`), and clicking/typing inside `cockpit-widget` triggers `window.blur` without `visibilitychange` (even though `showInactive()` avoids focus steal on initial appearance).
+- **No Browser Extension:** Like ParakeetAI, Final Round AI `v3.0.16` uses `desktopCapturer` (`Alt+S`) rather than an injected browser extension.
+
 ---
 
 ## 6. Sandbox Boundaries & False-Positive Controls
