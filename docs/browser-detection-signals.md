@@ -82,3 +82,63 @@
 6. **Loopback Companion Detection (Applies to Natively, NOT ParakeetAI `v3.10.124`)**
    - **Natively (`v3.3.2`)** uses a Manifest V3 browser extension (`natively-browser`) that injects Mozilla Readability into coding-problem tabs and sends DOM over `ws://127.0.0.1:<port>/ws` & `POST http://127.0.0.1:<port>/dom`.
    - **Browser Signal:** DOM mutation/selection/Readability-style cloning probes or CSP/Connect-src violation telemetry (if an extension injects into page context) — though MV3 content scripts run in an isolated world. ParakeetAI `v3.10.124` does **not** use a browser extension; it uses `desktopCapturer` screenshots (`Ctrl+Alt+Enter`) instead.
+
+---
+
+## 4. Cross-Tool Comparison: Browser Detection Coverage (ParakeetAI vs. Natively)
+
+*(See [parakeet-vs-natively-comparison.md](parakeet-vs-natively-comparison.md) for the full OS/binary comparison.)*
+
+| Browser-Observable Signal | Detects ParakeetAI (`v3.10.124`) | Detects Natively (`v3.3.2`) | Underlying Mechanism |
+| :--- | :--- | :--- | :--- |
+| **Pointer `mousemove` / `pointermove` dead-zone & premature `mouseleave`** | **Yes (Strong)** | **Yes (Strong)** | Both use `setIgnoreMouseEvents(true, { forward: true })` and disable click-through when hovering interactive overlay UI (ParakeetAI: 40ms poll on `[data-transparent='true']`; Natively: hover-gate). |
+| **`window.blur` / `!document.hasFocus()` while `visibilityState === "visible"`** | **Yes (when chat opens)** | **Rarely** (only settings/modals) | ParakeetAI flips `setFocusable(true)` + `focus()` on `Ctrl/Cmd+Shift+Space` or chat click. Natively uses `CGEventTap` / `WH_KEYBOARD_LL` + `MA_NOACTIVATE` / `becomesKeyOnlyIfNeeded` to type without stealing focus. |
+| **Swallowed hotkey pattern (modifier `keydown` without target key)** | **Yes** | **Yes** | Both register OS `globalShortcut`s (`Ctrl/Cmd+Enter`, `Ctrl/Cmd+Shift+Space`, `Ctrl/Cmd+Shift+Y`, etc.); Natively additionally swallows all typing keys while `StealthKeyboardTap` is engaged. |
+| **Sudden typing freeze during visible session (without `blur`)** | **Only during hotkey press** | **Yes (Strong)** | When Natively's `CGEventTap` / `WH_KEYBOARD_LL` is active, *every* keystroke is swallowed at the OS layer while the browser still appears focused (`document.hasFocus() === true`), yet the user's gaze/posture indicates active typing. |
+| **Clipboard `paste` / zero-latency multi-line code insertion** | **Yes** | **Yes** | Both provide one-click answer copy (`clipboard.writeText(...)`) and structured code output. |
+| **Speech-to-answer latency & cadence** | **Yes** | **Yes** | ParakeetAI streams via `/api/chat/withTranscript` (plus Auto-Answer question detector); Natively streams via local/cloud STT + `LLMHelper` / `IntelligenceEngine`. |
+| **`getDisplayMedia()` `displaySurface === "monitor"` enforcement** | **Partial** (forces shared screen space; does not capture `WDA_EXCLUDEFROMCAPTURE` window) | **Partial** (forces shared screen space; Natively hides on mirror sets) | Neither appears in `getDisplayMedia()` video frames on Win10 2004+ / macOS due to OS compositor exclusion, but enforcing `"monitor"` ensures the overlay sits over the assessment UI for pointer/gaze correlation. |
+| **Loopback / MV3 extension DOM-extraction side effects** | **No** (uses `desktopCapturer`) | **Yes (Conditional)** | `natively-browser` probes `127.0.0.1:4123..4134/healthz` and clones/reads active-tab DOM via Readability on coding pages. |
+
+---
+
+## 5. Detailed Browser-Side Detection Mechanics & Implementation Notes
+
+### 5.1 Pointer Dead-Zone & Premature `mouseleave` Telemetry
+- **How to measure in JS:**
+  - Attach passive `pointermove` / `mousemove` listeners at `document` capture phase, logging `(clientX, clientY, performance.now())`.
+  - Compute instantaneous velocity and segment intersections against expected overlay anchor zones (top-center, top-right, or user-dragged floating rectangles).
+  - Flag **interior `mouseleave` events** where `event.clientX` and `event.clientY` are well inside `[20px, innerWidth - 20px] x [20px, innerHeight - 20px]` while `document.visibilityState === "visible"` and no native browser `<select>` / `<dialog>` / iframe boundary is present.
+- **Why it catches both tools:** When `setIgnoreMouseEvents(false)` engages over an opaque overlay card, Chromium stops receiving `mousemove` and fires `mouseleave` as if the pointer left the viewport.
+
+### 5.2 Modifier-Only `keydown` & Keystroke-Swallowing Sequences
+- **How to measure in JS:**
+  - Track `keydown` / `keyup` pairs for `Control`, `Meta`, `Alt`, and `Shift`.
+  - Record sequences where a modifier is held (`keydown`) and released (`keyup`) with **zero non-modifier `keydown` events in between** (outside normal OS shortcuts like `Alt+Tab` which trigger `blur`), especially when correlated with:
+    1. A coding problem finishing render, or
+    2. An interviewer finishing a spoken question (via WebRTC audio-level/VAD tracking).
+- **Natively-specific extension:** If a user engages Natively's `StealthKeyboardTap` (e.g., via `Ctrl+Shift+Space`), all subsequent typing is swallowed at the OS layer. While the browser cannot see the swallowed keys directly, the sequence `[modifier-only hotkey] -> [0 browser keydowns for 3-15s while document.hasFocus() remains true] -> [answer recited or pasted]` is a distinct behavioral signature.
+
+### 5.3 Focus / Visibility Split (`blur` Without `visibilitychange`)
+- **How to measure in JS:**
+  - Listen to `window.blur`, `window.focus`, and `document.visibilitychange`.
+  - Normal tab switching (`Ctrl+Tab`, clicking another browser tab, minimizing) triggers `visibilitychange` (`hidden`).
+  - Clicking ParakeetAI's chat input (`setFocusable(true)` + `focus()`) or an auxiliary Natively modal triggers `window.blur` while `document.visibilityState === "visible"` remains true, often followed by rapid `focus` return without any `visibilitychange`.
+
+### 5.4 WebRTC / `getDisplayMedia()` & Media-Device Checks
+- **Enforce `displaySurface === "monitor"`:**
+  - Inspect `track.getSettings().displaySurface` on the `MediaStreamTrack` returned by `navigator.mediaDevices.getDisplayMedia({ video: true })`. Reject `"browser"` or `"window"` shares if policy requires full-screen proctoring.
+- **Why audio-device enumeration is limited:**
+  - Both ParakeetAI (`OutputLoopbackCapture` / WASAPI) and Natively (`sck.rs` ScreenCaptureKit / `core_audio.rs` / WASAPI loopback) tap system audio **without creating a virtual microphone device** (unlike BlackHole/VB-Cable), so `navigator.mediaDevices.enumerateDevices()` will **not** show a suspicious virtual audio device.
+
+### 5.5 Loopback / Extension Probing Caveats (Natively `127.0.0.1:4123..4134`)
+- Natively's `PhoneMirrorService.ts` exposes `GET http://127.0.0.1:4123..4134/healthz` and `POST /dom` (`natively-browser/CONTRACT.md`).
+- **Browser constraint:** Modern Chromium enforces **Private Network Access (PNA)** and **CORS** from HTTPS origins to `127.0.0.1`, blocking cross-origin `fetch()` reads unless the local server explicitly returns `Access-Control-Allow-Origin` and `Access-Control-Allow-Private-Network: true` (Natively's `/dom` only echoes `Access-Control-Allow-Origin` for `^chrome-extension://[a-p]{32}$`). Therefore, a standard web page should **not** rely on direct `fetch("http://127.0.0.1:4123/healthz")` as a reliable detector; focus instead on pointer dead-zones, focus/hotkey anomalies, paste/cadence heuristics, and DOM-access honeypots if applicable.
+
+---
+
+## 6. Sandbox Boundaries & False-Positive Controls
+
+- **Never rely on a single weak signal:** Legitimate users can trigger `blur` (OS notifications, Spotlight/Raycast, IME popups, password managers) or `mousemove` gaps (multi-monitor crossings, trackpad palm rejection).
+- **Use a weighted composite score:** Combine (a) interior `mouseleave` / pointer dead-zone geometry, (b) `blur` without `visibilitychange`, (c) modifier-only hotkey spikes post-question, (d) clipboard `paste` / synthetic-typing bursts, and (e) response-latency cadence into a time-windowed risk score rather than hard-failing on one event.
+
